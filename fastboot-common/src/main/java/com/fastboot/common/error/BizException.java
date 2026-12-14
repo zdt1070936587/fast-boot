@@ -1,49 +1,16 @@
 package com.fastboot.common.error;
 
-/**
- * 可预期的业务异常，携带业务码与 HTTP 状态映射。
- *
- * @author zhaodt
- * @since 2026-09-19
- */
+/** 可直接返回给调用方的业务错误。status 同时作为响应体 code。 */
 public class BizException extends RuntimeException {
-    /** 业务错误码 */
-    private final int code;
-    /** 建议返回的 HTTP 状态码 */
-    private final int httpStatus;
 
-    /** @param errorCode 预定义错误码 */
-    public BizException(ErrorCode errorCode) {
-        super(errorCode.message());
-        this.code = errorCode.code();
-        this.httpStatus = errorCode.httpStatus();
-    }
+    private final int status;
 
-    /**
-     * @param errorCode 错误码枚举（决定 code 与 httpStatus）
-     * @param message 自定义提示信息
-     */
-    public BizException(ErrorCode errorCode, String message) {
+    public BizException(int status, String message) {
         super(message);
-        this.code = errorCode.code();
-        this.httpStatus = errorCode.httpStatus();
+        this.status = status;
     }
 
-    /**
-     * @param code 业务错误码
-     * @param message 提示信息
-     */
-    public BizException(int code, String message) {
-        super(message);
-        this.code = code;
-        this.httpStatus = 200;
-    }
-
-    public int getCode() {
-        return code;
-    }
-
-    public int getHttpStatus() {
-        return httpStatus;
+    public int status() {
+        return status;
     }
 }

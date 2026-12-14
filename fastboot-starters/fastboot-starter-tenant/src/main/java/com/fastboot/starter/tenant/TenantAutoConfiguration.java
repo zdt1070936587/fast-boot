@@ -1,72 +1,88 @@
 package com.fastboot.starter.tenant;
 
-import com.baomidou.mybatisplus.extension.plugins.inner.InnerInterceptor;
+import com.baomidou.mybatisplus.annotation.DbType;
+import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
+import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
+import javax.sql.DataSource;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.core.Ordered;
 import org.springframework.core.task.TaskDecorator;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-/**
- * 多租户自动配置。
- *
- * @author zhaodt
- * @since 2026-09-25
- */
-@AutoConfiguration
-@EnableConfigurationProperties(TenantProperties.class)
-@ConditionalOnProperty(prefix = "fastboot.tenant", name = "enabled", havingValue = "true", matchIfMissing = true)
+@AutoConfiguration(beforeName = "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration")
+@EnableConfigurationProperties({TenantProperties.class, DataSourceProperties.class})
 public class TenantAutoConfiguration {
 
-    @Bean
-    @ConditionalOnMissingBean(TenantResolver.class)
-    public TenantResolver tenantResolver() {
-        return new HeaderTenantResolver();
+    @Bean(destroyMethod = "shutdown")
+    public PlatformDataSource platformDataSource(DataSourceProperties properties) {
+        HikariConfig config = new HikariConfig();
+        config.setJdbcUrl(properties.getUrl());
+        config.setUsername(properties.getUsername());
+        config.setPassword(properties.getPassword());
+        config.setDriverClassName("org.postgresql.Driver");
+        config.setMaximumPoolSize(10);
+        config.setPoolName("platform");
+        return new PlatformDataSource(new HikariDataSource(config));
     }
 
     @Bean
-    @ConditionalOnClass(InnerInterceptor.class)
-    public FastbootTenantLineInnerInterceptor fastbootTenantLineInnerInterceptor(
-            TenantProperties properties) {
-        return new FastbootTenantLineInnerInterceptor(properties);
+    public TenantDataSourceRegistry tenantDataSourceRegistry(TenantDataSourceLocator locator) {
+        return new TenantDataSourceRegistry(locator);
     }
 
     @Bean
-    public TenantIgnoreAspect tenantIgnoreAspect() {
-        return new TenantIgnoreAspect();
+    @Primary
+    public DataSource dataSource(PlatformDataSource platform, TenantDataSourceRegistry registry) {
+        return new HybridDataSource(platform.hikari(), registry);
+    }
+
+    @Bean
+    public MybatisPlusInterceptor mybatisPlusInterceptor(TenantProperties properties) {
+        MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
+        interceptor.addInnerInterceptor(new FastbootTenantLineInnerInterceptor(properties));
+        interceptor.addInnerInterceptor(new PaginationInnerInterceptor(DbType.POSTGRE_SQL));
+        return interceptor;
     }
 
     @Bean
     public TaskDecorator tenantTaskDecorator() {
         return runnable -> {
-            Long tenantId = TenantContext.get();
-            boolean ignored = TenantContext.isIgnored();
+            TenantRoute captured = TenantContext.route();
             return () -> {
+                TenantRoute previous = TenantContext.route();
                 try {
-                    if (tenantId != null) {
-                        TenantContext.set(tenantId);
+                    if (captured == null) {
+                        TenantContext.clear();
+                    } else {
+                        TenantContext.set(captured);
                     }
-                    TenantContext.setIgnored(ignored);
                     runnable.run();
                 } finally {
-                    TenantContext.clear();
+                    if (previous == null) {
+                        TenantContext.clear();
+                    } else {
+                        TenantContext.set(previous);
+                    }
                 }
             };
         };
     }
 
     @Bean
-    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-    public WebMvcConfigurer tenantWebMvcConfigurer() {
+    public WebMvcConfigurer tenantWebMvcConfigurer(TenantRouteLookup lookup) {
         return new WebMvcConfigurer() {
             @Override
             public void addInterceptors(InterceptorRegistry registry) {
-                registry.addInterceptor(new TenantWebInterceptor()).addPathPatterns("/**");
+                registry.addInterceptor(new TenantWebInterceptor(lookup))
+                        .addPathPatterns("/**")
+                        .order(Ordered.HIGHEST_PRECEDENCE);
             }
         };
     }

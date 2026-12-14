@@ -1,0 +1,59 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: fastboot
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: jdbc:postgresql://127.0.0.1:5432/fastboot
+    username: fastboot
+    password: fastboot
+    driver-class-name: org.postgresql.Driver
+  sql:
+    init:
+      mode: never
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+
+mybatis-plus:
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+  configuration:
+    map-underscore-to-camel-case: true
+
+sa-token:
+  token-name: Authorization
+  token-prefix: Bearer
+  timeout: 86400
+  is-read-header: true
+  is-read-cookie: false
+  allow-login-id-colon: true
+
+fastboot:
+  bootstrap:
+    tenant-code: default
+    admin-username: admin
+    admin-password: admin123
+    admin-nickname: 平台管理员
+  tenant:
+    dedicated-pool-size: 5
+  agent:
+    model: dashscope:qwen-plus
+    api-key: ${DASHSCOPE_API_KEY:}
+
+logging:
+  file:
+    path: logs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

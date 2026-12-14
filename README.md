@@ -1,128 +1,122 @@
 # fast-boot
 
-基于 **Spring Boot 3.4**、**JDK 21+**、**MyBatis-Plus**、**Sa-Token**、**PostgreSQL**、**Redis / Redisson** 的模块化后端脚手架。
+Spring Boot 4 混合多租户脚手架。默认一个单体进程，业务模块只依赖租户上下文，不关心连接落在哪。
 
-**默认交付形态是模块化单体**（`fastboot-boot-monolith`）。`fastboot-boot-microservice` 仅作实验，不作为生产默认路径。
-
-## 环境要求
-
-- JDK **17+**（推荐 21；开启虚拟线程请使用 21 并设置 `VIRTUAL_THREADS=true`）
-- Maven 3.6+
-- Docker（本地 Postgres / Redis，以及 Testcontainers）
-
-## 本地基础设施
-
-```bash
-docker compose up -d
-```
-
-- PostgreSQL：`127.0.0.1:15432`，库 `fastboot`，用户/密码默认 `dafu` / `123456`
-- Redis：`localhost:6379`，默认密码 `fastboot`
-
-可选 Nacos：
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.nacos.yml up -d
-```
-
-复制 `.env.example` 为 `.env` 后按需修改。生产环境不要使用文档中的默认口令。
-
-## 构建与测试
-
-```bash
-mvn -DskipTests compile   # 默认 reactor（不含 microservice）
-mvn verify                # 含 Testcontainers 集成测试
-```
-
-微服务聚合模块需显式启用 profile：
-
-```bash
-mvn -Pcloud -pl fastboot-boot-microservice -am package
-```
-
-引入 Spring Cloud Alibaba BOM（实验性微服务发现）：
-
-```bash
-mvn -Pwith-cloud-alibaba verify
-```
-
-一键本地数据层（Postgres + Redis，见 `docker-compose.all.yml`）：
-
-```bash
-docker compose -f docker-compose.all.yml up -d
-```
-
-## 单体模式（推荐）
-
-```bash
-cd fastboot-boot-monolith
-mvn spring-boot:run
-```
-
-或运行 `com.fastboot.boot.monolith.FastbootMonolithApplication`。
-
-默认 `spring.profiles.active=local`：
-
-- 应用端口 **8080**，Actuator **8081**（`/actuator/health`）
-- Flyway 执行 `fastboot-infrastructure` 中的 `db/migration`
-- local 会为 `admin` 写入 BCrypt 密码（`FASTBOOT_ADMIN_PASSWORD`，默认 `admin`）
-- OpenAPI：`/swagger-ui/index.html`（仅 local/dev）
-
-### 常用接口（`/api/v1`）
-
-| 说明 | 方法 | 路径 |
-| --- | --- | --- |
-| 登录 | POST | `/api/v1/auth/login` `{"username":"admin","password":"admin"}` |
-| 当前用户 | GET | `/api/v1/auth/info` |
-| 当前菜单 | GET | `/api/v1/auth/menus` |
-| 用户 CRUD | GET/POST/PUT/DELETE | `/api/v1/users` |
-| 权限示例 | GET | `/api/v1/demo/ping`（`sys:demo:read`） |
-| 角色 | GET | `/api/v1/authz/roles` |
-| 组织 | GET | `/api/v1/org` |
-| 健康 | GET | `http://localhost:8081/actuator/health` |
-
-Token 请求头：`Authorization: Bearer <tokenValue>`。
-
-HTTP 示例见 `http/api.http`、`http/system.http`、`http/infra.http`。
-
-## 微服务模式（experimental）
-
-聚合模块：`fastboot-boot-microservice`。当前仍共享同一 `fastboot` 库；`V3` 预留了 `fb_user` / `fb_authz` / `fb_org` schema，真正分库前不要当生产用。
-
-网关默认静态 URI，可通过环境变量改为 `lb://fastboot-xxx-service`（需 Nacos + LoadBalancer）。网关会校验 Redis 中的 Sa-Token，并拒绝转发 `/api/v1/internal/**`。
-
-## 模块一览
-
-| 模块 | 作用 |
+| 组件 | 版本 |
 | --- | --- |
-| `fastboot-dependencies` | 唯一第三方/内部版本 BOM |
-| `fastboot-common` | `R`、错误码、锁/审计/幂等/限流注解 |
-| `fastboot-ddd/*` | 内核：聚合基类、MyBatis、Web 异常与 TraceId |
-| `fastboot-starters/*` | 可组合自动配置：web、security、mybatis、redis、protection、tenant、data-permission、excel、websocket、test、oauth2、justauth、captcha、passkey |
-| `fastboot-modules-authz-api` | 授权契约（权限/数据范围/`MenuQueryPort`） |
-| `fastboot-modules-user-api` | 用户查询契约（`UserQueryPort`） |
-| `fastboot-modules-system-api` | 系统契约（租户/字典/配置/审计端口） |
-| `fastboot-modules-infra-api` | 基础设施契约（文件/通知/任务端口） |
-| `fastboot-modules-bpm-api` / `fastboot-modules-bpm` | 工作流契约与占位实现（后续接入 Flowable 等） |
-| `fastboot-modules-ai-api` / `fastboot-modules-ai` | AI 契约与占位实现 |
-| `fastboot-modules-user` | 认证、`/auth/menus`、用户 CRUD |
-| `fastboot-modules-authz` | 角色/权限/菜单管理与查询实现 |
-| `fastboot-modules-org` | 组织树；`OrgAppService#list` 带 `@DataPermission` |
-| `fastboot-modules-system` | 租户、字典、配置、审计、在线用户 |
-| `fastboot-modules-infra` | 文件、任务、通知、访问日志、站内信 |
-| `fastboot-cloud` | 单体/微服务切换时的 Feign 远程端口适配 |
-| `fastboot-boot-monolith` | 默认启动器 |
-| `fastboot-boot-microservice/*` | 实验性拆分（`-Pcloud`） |
-| `tools/fastboot-codegen` | 新模块脚手架（`-Ptools`） |
-| `fastboot-ui` | Vue 3 管理端（Vite + UnoCSS） |
-| `deploy/` | K8s 单体部署与 Prometheus/Grafana 参考 |
+| JDK | 25 |
+| Spring Boot | 4.2.0 |
+| MyBatis-Plus | 3.5.19 |
+| PostgreSQL | 16 |
+| Sa-Token | 1.46.0 |
+| Redisson | 4.9.0 |
+| SLF4J | 2.0.20 |
+| Logback | 1.6.6 |
+| AgentScope | 2.0.5 |
 
-分层约定见 `docs/architecture.md`、`docs/adr` 与 `docs/CONTRIBUTING.md`。新模块模板见 `docs/codegen.md`。
+当前机器如果 `java -version` 仍是 8，把 `JAVA_HOME` 指到 JDK 25 再编译。这台环境上的安装路径是 `D:\Program Files\jdk\OpenJDK25U\jdk-25.0.5+8`。
 
-## 应用镜像
+## 架构
 
-先 `mvn -pl fastboot-boot-monolith -am package`，再：
+```mermaid
+flowchart TB
+    Client[客户端] --> Boot[fastboot-boot]
+    Boot --> Gate[TenantWebInterceptor]
+    Gate --> Token[Sa-Token 会话存在 Redisson]
+    Gate --> Route[TenantRouteLookup]
+    Route --> Redis[(路由缓存)]
+    Route --> Control[(控制面 public)]
 
-```bash
-docker compose -f docker-compose.yml -f docker-compose.app.yml up -d --build
+    Gate --> Ctx[TenantContext]
+    Ctx --> Mode{isolation_mode}
+    Mode -->|COLUMN 普通| Line[追加 tenant_id]
+    Mode -->|SCHEMA VIP| Path[search_path 指向 t_编码]
+    Mode -->|DATABASE 超级VIP| Pool[独立连接池]
+
+    Line --> Public[(基础库 public)]
+    Path --> Schema[(基础库 t_编码)]
+    Pool --> Dedicated[(独立数据库)]
 ```
+
+控制面永远在基础库 `public`：`sys_tenant`、`sys_tenant_datasource`。业务表三档用同一份 `db/tenant/baseline.sql`。普通租户的数据留在 `public`，靠 `tenant_id` 隔离；VIP 在 `t_{code}`；超级 VIP 在 `fb_{code}` 这个库的 `public`。
+
+登录标识是 `租户ID:用户ID`。各 Schema、各库的用户主键都会从 1 开始，单用用户 ID 会串会话。Sa-Token 默认不允许 loginId 带冒号，配置里打开了 `allow-login-id-colon`。
+
+VIP 从连接池取出连接后设置 `search_path`，归还前恢复成 `public`。否则下一次借到这条连接的普通租户会读到别人的 Schema。
+
+## 模块
+
+| 模块 | 职责 |
+| --- | --- |
+| `fastboot-common` | `R`、`BizException` 和 SLF4J 门面 |
+| `fastboot-starter-web` | 参数校验和异常响应 |
+| `fastboot-starter-redis` | Redisson 客户端 |
+| `fastboot-starter-security` | Sa-Token，会话写入同一个 Redisson |
+| `fastboot-starter-mybatis` | MyBatis-Plus 与 PostgreSQL JDBC |
+| `fastboot-starter-tenant` | 路由上下文、混合数据源、行级 SQL |
+| `fastboot-module-system` | 控制面表、开通租户 |
+| `fastboot-module-auth` | 登录和当前用户 |
+| `fastboot-starter-agent` | AgentScope 会话，一次调用组装一个 Agent |
+| `fastboot-module-cs` | 客服回复，只调用 Agent 能力 |
+| `fastboot-module-wecom` | 企业微信微信客服入口，只调用客服 |
+| `fastboot-boot` | 启动入口和 Logback 配置 |
+
+```mermaid
+flowchart TB
+    WeCom[企业微信智能回复] --> CS[AI 客服]
+    CS --> Agent[AgentScope 会话]
+    Agent --> Model[DashScope]
+```
+
+依赖只向下：`wecom` → `cs` → `agent`。客服不知道企业微信，Agent 不知道客服。构建会拒绝反向的直接依赖。
+
+`POST /api/wecom/kf/messages` 接收已经解密的客户消息，返回回复和是否转人工。模型使用 `fastboot.agent.model`，密钥放在 `DASHSCOPE_API_KEY` 或 `fastboot.agent.api-key`。这一层还不调用企业微信发消息接口，也不保存多轮会话。
+
+新增业务时照着 auth 模块：接口放自己的包，跨模块只调用对方已经公开的端口。租户路由不要在业务里重写。
+
+## 日志
+
+业务代码只调用 SLF4J（`org.slf4j.LoggerFactory`）。运行时实现是 Logback，配置在 `fastboot-boot/src/main/resources/logback-spring.xml`。
+
+控制台、滚动文件 `logs/fastboot.log`、只收 ERROR 的 `logs/fastboot-error.log` 同时输出。文件按天切分，单文件 100MB，保留 30 天，总量不超过 2GB，写出是异步的。默认 INFO。加上 `dev` 或 `local` profile 后，`com.fastboot` 为 DEBUG。Redisson 和 Netty 收到 WARN。Log4j API 与 JUL 经桥接进入 SLF4J，构建会拒绝 Log4j2 实现和其它 SLF4J 绑定。
+
+## 本地启动
+
+```powershell
+docker compose up -d
+mvn -pl fastboot-boot spring-boot:run
+```
+
+`mvn test` 会用 Docker 拉起 PostgreSQL 16 和 Redis 7，跑普通、VIP、超级 VIP 三档开通和登录。
+
+默认账号：租户 `default`，用户 `admin`，密码 `admin123`。这个账号是平台管理员。
+
+```http
+POST /api/auth/login
+X-Tenant-Code: default
+Content-Type: application/json
+
+{"tenantCode":"default","username":"admin","password":"admin123"}
+```
+
+响应里的 `tokenName` 是 `Authorization`，`tokenValue` 放到 `Authorization: Bearer <tokenValue>`。
+
+开通租户需要平台管理员：
+
+```http
+POST /api/platform/tenants
+Authorization: Bearer <token>
+X-Tenant-Code: default
+
+{"code":"acme","name":"Acme","mode":"SCHEMA","adminUsername":"admin","adminPassword":"secret12"}
+```
+
+`mode` 取 `COLUMN`、`SCHEMA`、`DATABASE`。超级 VIP 会在同一台 PostgreSQL 上 `CREATE DATABASE`，沿用平台账号。`sys_tenant_datasource.password` 目前明文保存，只适合本地开发。
+
+`GET /api/auth/me` 返回当前用户和所在隔离级别。昵称在开通时写成租户编码，用来确认查询没有落到别的库。
+
+## 边界
+
+`baseline.sql` 只在新租户开通时执行。已经开通的租户要改表，需要另做迁移，不能靠重跑这份脚本。
+
+独立库口令、连接池上限和 Schema 回收都按本地开发来写。生产要换成密钥托管，并限制平台管理员接口的网络入口。

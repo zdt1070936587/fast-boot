@@ -7,7 +7,7 @@
     <parent>
         <groupId>com.fastboot</groupId>
         <artifactId>fast-boot</artifactId>
-        <version>0.1.0-SNAPSHOT</version>
+        <version>1.0.0-SNAPSHOT</version>
     </parent>
 
     <artifactId>fastboot-modules</artifactId>
@@ -15,18 +15,9 @@
     <name>fastboot-modules</name>
 
     <modules>
-        <module>fastboot-modules-authz-api</module>
-        <module>fastboot-modules-authz</module>
-        <module>fastboot-modules-user-api</module>
-        <module>fastboot-modules-user</module>
-        <module>fastboot-modules-org</module>
-        <module>fastboot-modules-system-api</module>
-        <module>fastboot-modules-system</module>
-        <module>fastboot-modules-infra-api</module>
-        <module>fastboot-modules-infra</module>
-        <module>fastboot-modules-bpm-api</module>
-        <module>fastboot-modules-bpm</module>
-        <module>fastboot-modules-ai-api</module>
-        <module>fastboot-modules-ai</module>
+        <module>fastboot-module-system</module>
+        <module>fastboot-module-auth</module>
+        <module>fastboot-module-cs</module>
+        <module>fastboot-module-wecom</module>
     </modules>
 </project>

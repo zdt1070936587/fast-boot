@@ -7,23 +7,16 @@
     <parent>
         <groupId>com.fastboot</groupId>
         <artifactId>fastboot-starters</artifactId>
-        <version>0.1.0-SNAPSHOT</version>
+        <version>1.0.0-SNAPSHOT</version>
     </parent>
 
     <artifactId>fastboot-starter-redis</artifactId>
-    <packaging>jar</packaging>
     <name>fastboot-starter-redis</name>
-    <description>Redis starter; tenant key prefix via fastboot-starter-tenant</description>
 
     <dependencies>
         <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-data-redis</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.fastboot</groupId>
-            <artifactId>fastboot-starter-tenant</artifactId>
-            <optional>true</optional>
+            <groupId>org.redisson</groupId>
+            <artifactId>redisson</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

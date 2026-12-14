@@ -1,31 +1,36 @@
 package com.fastboot.starter.tenant;
 
 import cn.dev33.satoken.stp.StpUtil;
+import com.fastboot.common.error.BizException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.servlet.HandlerInterceptor;
 
-/**
- * 从 Sa-Token session 恢复租户上下文。
- *
- * @author zhaodt
- * @since 2026-09-25
- */
-public class TenantWebInterceptor implements HandlerInterceptor {
+public final class TenantWebInterceptor implements HandlerInterceptor {
 
-    public static final String SESSION_TENANT_ID = "tenantId";
+    private final TenantRouteLookup lookup;
+
+    public TenantWebInterceptor(TenantRouteLookup lookup) {
+        this.lookup = lookup;
+    }
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-        try {
-            if (StpUtil.isLogin()) {
-                Object tenantId = StpUtil.getSession().get(SESSION_TENANT_ID);
-                if (tenantId instanceof Number n) {
-                    TenantContext.set(n.longValue());
-                }
+        if (loggedIn()) {
+            Object tenantCode = StpUtil.getSession().get(TenantSession.TENANT_CODE);
+            if (!(tenantCode instanceof String code) || code.isBlank()) {
+                throw new BizException(401, "登录态缺少租户");
             }
-        } catch (Throwable ignored) {
-            // Sa-Token 未初始化时忽略
+            String header = request.getHeader(TenantHeaders.CODE);
+            if (header != null && !header.isBlank() && !header.equals(code)) {
+                throw new BizException(403, "租户与登录态不一致");
+            }
+            TenantContext.set(lookup.requireByCode(code));
+            return true;
+        }
+        String header = request.getHeader(TenantHeaders.CODE);
+        if (header != null && !header.isBlank()) {
+            TenantContext.set(lookup.requireByCode(header.trim()));
         }
         return true;
     }
@@ -34,5 +39,13 @@ public class TenantWebInterceptor implements HandlerInterceptor {
     public void afterCompletion(
             HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
         TenantContext.clear();
+    }
+
+    private static boolean loggedIn() {
+        try {
+            return StpUtil.isLogin();
+        } catch (RuntimeException ex) {
+            return false;
+        }
     }
 }

@@ -7,28 +7,19 @@
     <parent>
         <groupId>com.fastboot</groupId>
         <artifactId>fast-boot</artifactId>
-        <version>0.1.0-SNAPSHOT</version>
+        <version>1.0.0-SNAPSHOT</version>
     </parent>
 
     <artifactId>fastboot-starters</artifactId>
     <packaging>pom</packaging>
     <name>fastboot-starters</name>
-    <description>FastBoot Spring Boot starters</description>
 
     <modules>
         <module>fastboot-starter-web</module>
+        <module>fastboot-starter-redis</module>
         <module>fastboot-starter-security</module>
         <module>fastboot-starter-mybatis</module>
-        <module>fastboot-starter-redis</module>
-        <module>fastboot-starter-protection</module>
         <module>fastboot-starter-tenant</module>
-        <module>fastboot-starter-data-permission</module>
-        <module>fastboot-starter-excel</module>
-        <module>fastboot-starter-websocket</module>
-        <module>fastboot-starter-test</module>
-        <module>fastboot-starter-oauth2</module>
-        <module>fastboot-starter-justauth</module>
-        <module>fastboot-starter-captcha</module>
-        <module>fastboot-starter-passkey</module>
+        <module>fastboot-starter-agent</module>
     </modules>
 </project>

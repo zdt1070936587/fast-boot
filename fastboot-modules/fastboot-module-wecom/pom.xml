@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.fastboot</groupId>
+        <artifactId>fastboot-modules</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>fastboot-module-wecom</artifactId>
+    <name>fastboot-module-wecom</name>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.fastboot</groupId>
+            <artifactId>fastboot-module-cs</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.fastboot</groupId>
+            <artifactId>fastboot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>enforce-layer</id>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <bannedDependencies>
+                                    <searchTransitive>false</searchTransitive>
+                                    <message>企业微信只能依赖客服，不能直接依赖 AgentScope。</message>
+                                    <excludes>
+                                        <exclude>com.fastboot:fastboot-starter-agent</exclude>
+                                        <exclude>io.agentscope:agentscope-core</exclude>
+                                        <exclude>io.agentscope:agentscope-extensions-model-dashscope</exclude>
+                                    </excludes>
+                                </bannedDependencies>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

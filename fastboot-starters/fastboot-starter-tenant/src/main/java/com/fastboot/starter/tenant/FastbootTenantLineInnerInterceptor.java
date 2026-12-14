@@ -2,17 +2,10 @@ package com.fastboot.starter.tenant;
 
 import com.baomidou.mybatisplus.extension.plugins.handler.TenantLineHandler;
 import com.baomidou.mybatisplus.extension.plugins.inner.TenantLineInnerInterceptor;
+import com.fastboot.common.error.BizException;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.LongValue;
-import org.springframework.core.annotation.Order;
 
-/**
- * MyBatis-Plus 租户行拦截器（Order=1，最先执行）。
- *
- * @author zhaodt
- * @since 2026-09-25
- */
-@Order(1)
 public class FastbootTenantLineInnerInterceptor extends TenantLineInnerInterceptor {
 
     public FastbootTenantLineInnerInterceptor(TenantProperties properties) {
@@ -20,25 +13,22 @@ public class FastbootTenantLineInnerInterceptor extends TenantLineInnerIntercept
                 new TenantLineHandler() {
                     @Override
                     public Expression getTenantId() {
-                        Long tenantId = TenantContext.get();
-                        return new LongValue(tenantId == null ? 0L : tenantId);
+                        Long id = TenantContext.id();
+                        if (id == null) {
+                            throw new BizException(400, "缺少租户上下文");
+                        }
+                        return new LongValue(id);
                     }
 
                     @Override
                     public String getTenantIdColumn() {
-                        return properties.getColumn();
+                        return "tenant_id";
                     }
 
                     @Override
                     public boolean ignoreTable(String tableName) {
-                        if (TenantContext.isIgnored() || !properties.isEnabled()) {
-                            return true;
-                        }
-                        if (TenantContext.get() == null) {
-                            return true;
-                        }
-                        return properties.getIgnoreTables().stream()
-                                .anyMatch(t -> t.equalsIgnoreCase(tableName));
+                        return TenantLinePolicy.ignore(
+                                TenantContext.route(), tableName, properties.getIgnoreTables());
                     }
                 });
     }
