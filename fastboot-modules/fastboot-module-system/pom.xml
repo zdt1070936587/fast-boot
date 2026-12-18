@@ -20,6 +20,10 @@
         </dependency>
         <dependency>
             <groupId>com.fastboot</groupId>
+            <artifactId>fastboot-module-auth</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.fastboot</groupId>
             <artifactId>fastboot-starter-redis</artifactId>
         </dependency>
         <dependency>

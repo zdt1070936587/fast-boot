@@ -43,6 +43,7 @@ public class SecurityAutoConfiguration {
     public WebMvcConfigurer saTokenWebMvcConfigurer(ObjectProvider<AnonymousApi> anonymousApis) {
         List<String> anonymous = new ArrayList<>();
         anonymous.add("/api/auth/login");
+        anonymous.add("/api/auth/enter");
         anonymousApis.orderedStream().flatMap(api -> api.paths().stream()).forEach(anonymous::add);
         return new WebMvcConfigurer() {
             @Override

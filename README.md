@@ -57,9 +57,10 @@ VIP 从连接池取出连接后设置 `search_path`，归还前恢复成 `public
 | `fastboot-module-system` | 控制面表、开通租户 |
 | `fastboot-module-auth` | 登录和当前用户 |
 | `fastboot-starter-agent` | AgentScope 会话，一次调用组装一个 Agent |
-| `fastboot-module-cs` | 客服回复，只调用 Agent 能力 |
+| `fastboot-module-cs` | 售前和售后回复。参考资料可添加、删除，只调用 Agent 能力 |
 | `fastboot-module-wecom` | 企业微信微信客服入口，只调用客服 |
 | `fastboot-boot` | 启动入口和 Logback 配置 |
+| `fastboot-ui` | React 前端。登录后按绑定的租户进入平台端或企业端 |
 
 ```mermaid
 flowchart TB
@@ -70,7 +71,7 @@ flowchart TB
 
 依赖只向下：`wecom` → `cs` → `agent`。客服不知道企业微信，Agent 不知道客服。构建会拒绝反向的直接依赖。
 
-`POST /api/wecom/kf/messages` 接收已经解密的客户消息，返回回复和是否转人工。模型使用 `fastboot.agent.model`，密钥放在 `DASHSCOPE_API_KEY` 或 `fastboot.agent.api-key`。这一层还不调用企业微信发消息接口，也不保存多轮会话。
+`POST /api/wecom/kf/messages` 接收已经解密的客户消息，按该企业当前的售前、售后资料生成回复，并返回是否转人工。资料接口是 `GET/POST /api/cs/references` 和 `DELETE /api/cs/references/{id}`，场景取 `PRESALE` 或 `AFTERSALE`。企业端也可以用 `POST /api/cs/replies` 拿一句客户消息试回复。模型使用 `fastboot.agent.model`，密钥放在 `DASHSCOPE_API_KEY` 或 `fastboot.agent.api-key`。这一层还不调用企业微信发消息接口，也不保存多轮会话。资料里没有的价格、库存、赔付和订单状态会转人工。
 
 新增业务时照着 auth 模块：接口放自己的包，跨模块只调用对方已经公开的端口。租户路由不要在业务里重写。
 
@@ -87,19 +88,37 @@ docker compose up -d
 mvn -pl fastboot-boot spring-boot:run
 ```
 
+前端在 `fastboot-ui`。开发服务把 `/api` 转到 `127.0.0.1:8080`。
+
+```powershell
+cd fastboot-ui
+npm install
+npm run dev
+```
+
+打开 `http://localhost:5173`。用邮箱、手机号或账号登录。只绑定一家可用租户时直接进入；绑定多家时选择要进入的租户。平台管理员进入平台端，其余账号进入企业端。
+
 `mvn test` 会用 Docker 拉起 PostgreSQL 16 和 Redis 7，跑普通、VIP、超级 VIP 三档开通和登录。
 
-默认账号：租户 `default`，用户 `admin`，密码 `admin123`。这个账号是平台管理员。
+默认账号：`admin`，密码 `admin123`。这个账号是平台管理员，启动后只绑定默认租户，会直接进入。
 
 ```http
 POST /api/auth/login
-X-Tenant-Code: default
 Content-Type: application/json
 
-{"tenantCode":"default","username":"admin","password":"admin123"}
+{"account":"admin","password":"admin123"}
 ```
 
-响应里的 `tokenName` 是 `Authorization`，`tokenValue` 放到 `Authorization: Bearer <tokenValue>`。
+`entered` 为 true 时，`tokenName` 是 `Authorization`，`tokenValue` 放到 `Authorization: Bearer <tokenValue>`，同时带 `X-Tenant-Code`。`entered` 为 false 时还没有会话，响应里的 `chooseToken` 和 `tenants` 用来选定租户：
+
+```http
+POST /api/auth/enter
+Content-Type: application/json
+
+{"chooseToken":"<chooseToken>","tenantCode":"acme"}
+```
+
+同一个账号名、邮箱或手机号只会对应一个人。再次开通时如果这个人已经存在，会绑定新租户，并继续使用原来的密码。
 
 开通租户需要平台管理员：
 

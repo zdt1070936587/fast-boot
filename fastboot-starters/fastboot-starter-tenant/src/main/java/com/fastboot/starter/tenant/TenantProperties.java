@@ -9,7 +9,13 @@ public class TenantProperties {
 
     private int dedicatedPoolSize = 5;
     private List<String> ignoreTables =
-            new ArrayList<>(List.of("sys_tenant", "sys_tenant_datasource", "flyway_schema_history"));
+            new ArrayList<>(
+                    List.of(
+                            "sys_tenant",
+                            "sys_tenant_datasource",
+                            "sys_account",
+                            "sys_account_tenant",
+                            "flyway_schema_history"));
 
     public int getDedicatedPoolSize() {
         return dedicatedPoolSize;

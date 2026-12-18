@@ -51,6 +51,6 @@ public class WeComKfController {
                 replies.reply(
                         new WeComInbound(
                                 request.tenantCode(), request.openKfId(), request.externalUserId(), request.text()));
-        return R.ok(new WeComMessageResponse(outbound.text(), outbound.handoff()));
+        return R.ok(new WeComMessageResponse(outbound.text(), outbound.handoff(), outbound.scene()));
     }
 }

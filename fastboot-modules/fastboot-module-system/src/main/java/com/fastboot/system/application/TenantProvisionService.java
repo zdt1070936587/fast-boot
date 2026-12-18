@@ -1,5 +1,6 @@
 package com.fastboot.system.application;
 
+import com.fastboot.auth.application.AccountRegistry;
 import com.fastboot.common.error.BizException;
 import com.fastboot.starter.tenant.IsolationMode;
 import com.fastboot.starter.tenant.PhysicalNames;
@@ -35,6 +36,7 @@ public class TenantProvisionService {
     private final PasswordEncoder passwordEncoder;
     private final DataSourceProperties dataSourceProperties;
     private final TenantProperties tenantProperties;
+    private final AccountRegistry accounts;
 
     public TenantProvisionService(
             PlatformDataSource platform,
@@ -43,7 +45,8 @@ public class TenantProvisionService {
             TenantRouteLookup routeLookup,
             PasswordEncoder passwordEncoder,
             DataSourceProperties dataSourceProperties,
-            TenantProperties tenantProperties) {
+            TenantProperties tenantProperties,
+            AccountRegistry accounts) {
         this.platform = platform;
         this.repository = repository;
         this.baseline = baseline;
@@ -51,6 +54,7 @@ public class TenantProvisionService {
         this.passwordEncoder = passwordEncoder;
         this.dataSourceProperties = dataSourceProperties;
         this.tenantProperties = tenantProperties;
+        this.accounts = accounts;
     }
 
     public TenantResponse open(CreateTenantRequest request) {
@@ -73,7 +77,7 @@ public class TenantProvisionService {
                 long id =
                         repository.insertTenant(
                                 connection, request.code(), request.name(), IsolationMode.COLUMN, "public", null);
-                insertAdmin(connection, id, request);
+                createAdmin(connection, connection, id, request);
                 connection.commit();
                 return response(id, request, "public", null);
             } catch (Exception ex) {
@@ -104,7 +108,14 @@ public class TenantProvisionService {
                 try {
                     SearchPath.set(connection, schema);
                     baseline.apply(connection);
-                    insertAdmin(connection, id, request);
+                    connection.setAutoCommit(false);
+                    try {
+                        createAdmin(connection, connection, id, request);
+                        connection.commit();
+                    } catch (Exception ex) {
+                        connection.rollback();
+                        throw ex;
+                    }
                 } finally {
                     SearchPath.reset(connection);
                 }
@@ -160,7 +171,19 @@ public class TenantProvisionService {
                     DriverManager.getConnection(
                             jdbcUrl, dataSourceProperties.getUsername(), dataSourceProperties.getPassword())) {
                 baseline.apply(connection);
-                insertAdmin(connection, id, request);
+                CreatedAdmin admin = insertAdmin(connection, id, request);
+                try (Connection account = platform.hikari().getConnection()) {
+                    SearchPath.reset(account);
+                    accounts.bind(
+                            account,
+                            id,
+                            admin.userId(),
+                            request.adminUsername(),
+                            request.adminEmail(),
+                            request.adminPhone(),
+                            admin.passwordHash(),
+                            request.code());
+                }
             }
             return response(id, request, "public", key);
         } catch (Exception ex) {
@@ -170,16 +193,30 @@ public class TenantProvisionService {
         }
     }
 
-    private void insertAdmin(Connection connection, long tenantId, CreateTenantRequest request)
+    private void createAdmin(
+            Connection userConnection, Connection accountConnection, long tenantId, CreateTenantRequest request)
             throws SQLException {
-        repository.insertUser(
-                connection,
+        CreatedAdmin admin = insertAdmin(userConnection, tenantId, request);
+        accounts.bind(
+                accountConnection,
                 tenantId,
+                admin.userId(),
                 request.adminUsername(),
-                passwordEncoder.encode(request.adminPassword()),
-                request.code(),
-                false);
+                request.adminEmail(),
+                request.adminPhone(),
+                admin.passwordHash(),
+                request.code());
     }
+
+    private CreatedAdmin insertAdmin(Connection connection, long tenantId, CreateTenantRequest request)
+            throws SQLException {
+        String hash = passwordEncoder.encode(request.adminPassword());
+        long userId =
+                repository.insertUser(connection, tenantId, request.adminUsername(), hash, request.code(), false);
+        return new CreatedAdmin(userId, hash);
+    }
+
+    private record CreatedAdmin(long userId, String passwordHash) {}
 
     private TenantResponse response(long id, CreateTenantRequest request, String schema, String datasourceKey) {
         return new TenantResponse(id, request.code(), request.name(), request.mode(), schema, datasourceKey);

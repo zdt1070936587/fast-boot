@@ -10,6 +10,8 @@ target/
 .vscode/
 *.log
 logs/
+fastboot-ui/node_modules/
+fastboot-ui/dist/
 .env
 .env.*
 !.env.example

@@ -11,4 +11,6 @@ public record CreateTenantRequest(
         @NotBlank @Size(max = 128) String name,
         @NotNull IsolationMode mode,
         @NotBlank @Pattern(regexp = "[a-zA-Z][a-zA-Z0-9_]{2,63}", message = "不合法") String adminUsername,
-        @NotBlank @Size(min = 6, max = 64) String adminPassword) {}
+        @NotBlank @Size(min = 6, max = 64) String adminPassword,
+        @Size(max = 128) String adminEmail,
+        @Size(max = 20) String adminPhone) {}

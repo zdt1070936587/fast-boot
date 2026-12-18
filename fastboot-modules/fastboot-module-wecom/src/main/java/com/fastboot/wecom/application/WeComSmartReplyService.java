@@ -46,6 +46,6 @@ public class WeComSmartReplyService {
                                 inbound.tenantCode(),
                                 inbound.openKfId() + ":" + inbound.externalUserId(),
                                 inbound.text()));
-        return new WeComOutbound(answer.text(), answer.handoff());
+        return new WeComOutbound(answer.text(), answer.handoff(), answer.scene());
     }
 }

@@ -8,7 +8,8 @@ package com.fastboot.wecom.interfaces;
  *
  * @param text 回复正文
  * @param handoff 为 true 时转人工
+ * @param scene PRESALE 为售前，AFTERSALE 为售后，无法判断时为空
  * @author zhaodt
  * @date 2026-12-14
  */
-public record WeComMessageResponse(String text, boolean handoff) {}
+public record WeComMessageResponse(String text, boolean handoff, String scene) {}

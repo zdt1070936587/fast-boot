@@ -7,7 +7,8 @@ package com.fastboot.wecom.application;
  *
  * @param text 回复正文，来自客服，空回复时已换成兜底话术
  * @param handoff 为 true 时转人工，正文仍可作为过渡语
+ * @param scene PRESALE 为售前，AFTERSALE 为售后，无法判断时为空
  * @author zhaodt
  * @date 2026-12-14
  */
-public record WeComOutbound(String text, boolean handoff) {}
+public record WeComOutbound(String text, boolean handoff, String scene) {}

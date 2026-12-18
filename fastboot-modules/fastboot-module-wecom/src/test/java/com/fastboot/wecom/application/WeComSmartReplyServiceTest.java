@@ -24,7 +24,7 @@ class WeComSmartReplyServiceTest {
                     assertEquals("acme", turn.tenantCode());
                     assertEquals("kf001:wm001", turn.conversationId());
                     assertEquals("在吗", turn.text());
-                    return new CustomerReply("在的，请问什么事", false);
+                    return new CustomerReply("在的，请问什么事", false, "PRESALE");
                 };
 
         WeComOutbound outbound =
@@ -33,11 +33,12 @@ class WeComSmartReplyServiceTest {
 
         assertEquals("在的，请问什么事", outbound.text());
         assertEquals(false, outbound.handoff());
+        assertEquals("PRESALE", outbound.scene());
     }
 
     @Test
     void keepsHandoffFromCustomerService() {
-        CustomerService customerService = turn -> new CustomerReply("我确认后回复你", true);
+        CustomerService customerService = turn -> new CustomerReply("我确认后回复你", true, "AFTERSALE");
 
         WeComOutbound outbound =
                 new WeComSmartReplyService(customerService)

@@ -5,11 +5,15 @@ import com.fastboot.starter.tenant.PlatformDataSource;
 import com.fastboot.starter.tenant.SearchPath;
 import com.fastboot.starter.tenant.TenantDataSourceSpec;
 import com.fastboot.starter.tenant.TenantRoute;
+import com.fastboot.system.interfaces.dto.TenantProfile;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Repository;
 
@@ -137,7 +141,7 @@ public class PlatformTenantRepository {
         }
     }
 
-    public void insertUser(
+    public long insertUser(
             Connection connection,
             long tenantId,
             String username,
@@ -150,14 +154,114 @@ public class PlatformTenantRepository {
                         """
                         insert into sys_user (tenant_id, username, password_hash, nickname, platform_admin, status)
                         values (?, ?, ?, ?, ?, 'ENABLED')
+                        returning id
                         """)) {
             statement.setLong(1, tenantId);
             statement.setString(2, username);
             statement.setString(3, passwordHash);
             statement.setString(4, nickname);
             statement.setBoolean(5, platformAdmin);
-            statement.executeUpdate();
+            try (ResultSet rows = statement.executeQuery()) {
+                if (!rows.next()) {
+                    throw new SQLException("创建用户未返回主键");
+                }
+                return rows.getLong(1);
+            }
         }
+    }
+
+    /**
+     * 列出控制面上的全部租户，包含已停用的。按主键升序，默认租户在最前。
+     *
+     * @return 租户档案
+     */
+    public List<TenantProfile> list() {
+        try (Connection connection = platform.hikari().getConnection()) {
+            SearchPath.reset(connection);
+            try (PreparedStatement statement =
+                    connection.prepareStatement(
+                            """
+                            select id, code, name, isolation_mode, schema_name, datasource_key, status, created_at
+                            from sys_tenant
+                            order by id
+                            """)) {
+                try (ResultSet rows = statement.executeQuery()) {
+                    List<TenantProfile> tenants = new ArrayList<>();
+                    while (rows.next()) {
+                        tenants.add(mapProfile(rows));
+                    }
+                    return tenants;
+                }
+            }
+        } catch (SQLException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    /**
+     * 按编码读取租户，停用的也返回。
+     *
+     * @param code 租户编码
+     * @return 租户档案；不存在时为空
+     */
+    public Optional<TenantProfile> findByCode(String code) {
+        try (Connection connection = platform.hikari().getConnection()) {
+            SearchPath.reset(connection);
+            try (PreparedStatement statement =
+                    connection.prepareStatement(
+                            """
+                            select id, code, name, isolation_mode, schema_name, datasource_key, status, created_at
+                            from sys_tenant
+                            where code = ?
+                            """)) {
+                statement.setString(1, code);
+                try (ResultSet rows = statement.executeQuery()) {
+                    if (!rows.next()) {
+                        return Optional.empty();
+                    }
+                    return Optional.of(mapProfile(rows));
+                }
+            }
+        } catch (SQLException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    /**
+     * 修改名称和状态。隔离方式在开通时确定，这里不改。
+     *
+     * @param code 租户编码
+     * @param name 新名称
+     * @param status ENABLED 或 DISABLED
+     * @return 是否更新到一行
+     */
+    public boolean updateProfile(String code, String name, String status) {
+        try (Connection connection = platform.hikari().getConnection()) {
+            SearchPath.reset(connection);
+            try (PreparedStatement statement =
+                    connection.prepareStatement(
+                            "update sys_tenant set name = ?, status = ? where code = ?")) {
+                statement.setString(1, name);
+                statement.setString(2, status);
+                statement.setString(3, code);
+                return statement.executeUpdate() == 1;
+            }
+        } catch (SQLException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    private static TenantProfile mapProfile(ResultSet rows) throws SQLException {
+        OffsetDateTime createdAt = rows.getObject("created_at", OffsetDateTime.class);
+        return new TenantProfile(
+                rows.getLong("id"),
+                rows.getString("code"),
+                rows.getString("name"),
+                rows.getString("isolation_mode"),
+                rows.getString("schema_name"),
+                rows.getString("datasource_key"),
+                rows.getString("status"),
+                createdAt.toInstant());
     }
 
     public void deleteByCode(String code) {

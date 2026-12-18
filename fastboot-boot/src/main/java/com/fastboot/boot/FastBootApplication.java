@@ -18,7 +18,9 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
             "org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration",
             "org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration"
         })
-@MapperScan(basePackages = "com.fastboot.auth.infrastructure", annotationClass = Mapper.class)
+@MapperScan(
+        basePackages = {"com.fastboot.auth.infrastructure", "com.fastboot.cs.infrastructure"},
+        annotationClass = Mapper.class)
 public class FastBootApplication {
 
     public static void main(String[] args) {

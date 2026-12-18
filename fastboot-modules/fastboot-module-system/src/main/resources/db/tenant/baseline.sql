@@ -9,3 +9,12 @@ create table if not exists sys_user (
     created_at timestamptz not null default now(),
     unique (tenant_id, username)
 );
+
+create table if not exists cs_reference (
+    id bigserial primary key,
+    tenant_id bigint not null,
+    scene varchar(16) not null,
+    title varchar(80) not null,
+    content varchar(2000) not null,
+    created_at timestamptz not null default now()
+);
